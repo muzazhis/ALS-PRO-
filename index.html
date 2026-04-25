@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070c17">
+<title>ALS Pro — ระบบตรวจสอบรถปฏิบัติการ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+<!-- ── Firebase SDK v8 (compat) ── -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+<style>
+:root{
+  --bg:#070c17;--bg2:#0d1627;--bg3:#121e34;--bg4:#192845;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--border3:rgba(255,255,255,0.2);
+  --red:#e63946;--red2:#b52934;--red3:rgba(230,57,70,0.15);
+  --blue:#3a86ff;--blue2:#2563d4;--blue3:rgba(58,134,255,0.15);
+  --green:#06d6a0;--green3:rgba(6,214,160,0.15);
+  --yellow:#ffb703;--yellow3:rgba(255,183,3,0.15);
+  --orange:#f4845f;
+  --text:#dce9ff;--text2:#8aabb5;--text3:#3d5a7a;
+  --sidebar:240px;--topbar:56px;--radius:10px;--radius2:14px;
+  --font-display:'Orbitron',monospace;--font-body:'Sarabun',sans-serif;--font-mono:'JetBrains Mono',monospace;
+  --trans:all .18s cubic-bezier(.4,0,.2,1);
+  --shadow:0 4px 24px rgba(0,0,0,.5);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.6}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(58,134,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(58,134,255,.025) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;z-index:0}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px}
+
+/* ─── LOADING SCREEN ─── */
+#loading-screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;background:var(--bg);gap:16px}
+#loading-screen .logo{font-family:var(--font-display);font-size:24px;font-weight:900;color:var(--red);letter-spacing:3px}
+#loading-screen .sub{font-size:13px;color:var(--text2)}
+#loading-screen.hidden{display:none}
+
+/* ─── LOGIN PAGE ─── */
+#login-page{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:999;background:var(--bg)}
+#login-page.visible{display:flex}
+.login-card{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius2);padding:40px;width:360px;box-shadow:var(--shadow),0 0 80px rgba(230,57,70,.08)}
+.login-logo{font-family:var(--font-display);font-size:22px;font-weight:900;color:var(--red);letter-spacing:2px;text-align:center;margin-bottom:4px}
+.login-sub{text-align:center;color:var(--text2);font-size:13px;margin-bottom:32px}
+.login-badge{display:block;background:var(--red3);border:1px solid var(--red);color:var(--red);font-size:10px;font-family:var(--font-mono);letter-spacing:2px;padding:2px 8px;border-radius:4px;margin:0 auto 12px;text-align:center}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;color:var(--text2);margin-bottom:6px;font-weight:500}
+.form-group input{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:var(--font-body);font-size:15px;padding:10px 14px;outline:none;transition:var(--trans)}
+.form-group input:focus{border-color:var(--red);box-shadow:0 0 0 3px var(--red3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;border:none;border-radius:var(--radius);cursor:pointer;font-family:var(--font-body);font-size:14px;font-weight:600;transition:var(--trans);text-decoration:none;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-red{background:var(--red);color:#fff}
+.btn-red:hover{background:var(--red2)}
+.btn-blue{background:var(--blue);color:#fff}
+.btn-blue:hover{background:var(--blue2)}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2)}
+.btn-ghost:hover{background:var(--bg3);color:var(--text)}
+.btn-green{background:var(--green);color:#000}
+.btn-sm{padding:6px 12px;font-size:13px}
+.btn-icon{padding:6px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);color:var(--text2)}
+.btn-icon:hover{color:var(--text);border-color:var(--border2)}
+.btn-block{width:100%;justify-content:center}
+.login-hint{text-align:center;color:var(--text3);font-size:12px;margin-top:16px;font-family:var(--font-mono)}
+#login-error{color:var(--red);font-size:13px;text-align:center;margin-bottom:12px;display:none}
+
+/* ─── APP LAYOUT ─── */
+#app{display:none;position:fixed;inset:0;flex-direction:column}
+#app.visible{display:flex}
+
+/* TOPBAR */
+#topbar{height:var(--topbar);background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:16px;z-index:100;flex-shrink:0}
+#topbar .logo{font-family:var(--font-display);font-size:14px;font-weight:900;color:var(--red);letter-spacing:2px;white-space:nowrap}
+#topbar .sep{width:1px;height:20px;background:var(--border);flex-shrink:0}
+#breadcrumb{flex:1;font-size:13px;color:var(--text2)}
+#breadcrumb span{color:var(--text)}
+#online-indicator{display:flex;align-items:center;gap:6px;font-size:12px;font-family:var(--font-mono);padding:4px 10px;border-radius:20px;border:1px solid var(--border)}
+#online-indicator .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.online{border-color:var(--green)!important}.online .dot{background:var(--green);box-shadow:0 0 6px var(--green)}
+.offline{border-color:var(--yellow)!important}.offline .dot{background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+#user-badge{display:flex;align-items:center;gap:8px;padding:4px 10px;background:var(--bg3);border-radius:20px;cursor:pointer;font-size:13px}
+#user-badge:hover{background:var(--bg4)}
+.avatar{width:26px;height:26px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+#menu-toggle{display:none;background:none;border:none;color:var(--text);cursor:pointer;padding:4px}
+@media(max-width:768px){#menu-toggle{display:block}#topbar .logo{font-size:12px}}
+
+/* BODY LAYOUT */
+#body{display:flex;flex:1;overflow:hidden}
+
+/* SIDEBAR */
+#sidebar{width:var(--sidebar);background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;z-index:50;transition:transform .25s}
+@media(max-width:768px){#sidebar{position:fixed;top:var(--topbar);bottom:0;left:0;transform:translateX(-100%)}}
+#sidebar.open{transform:translateX(0)!important}
+.sidebar-section{padding:12px 12px 0;font-size:10px;font-family:var(--font-mono);color:var(--text3);letter-spacing:2px;text-transform:uppercase;font-weight:500}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 14px;margin:2px 8px;border-radius:var(--radius);cursor:pointer;font-size:14px;color:var(--text2);transition:var(--trans);border:1px solid transparent;user-select:none}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:var(--red3);color:var(--red);border-color:rgba(230,57,70,.25)}
+.nav-icon{width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.nav-label{flex:1;font-weight:500}
+.nav-badge{background:var(--red);color:#fff;font-size:10px;font-family:var(--font-mono);padding:1px 6px;border-radius:20px;font-weight:700}
+.sidebar-divider{height:1px;background:var(--border);margin:8px 12px}
+.sidebar-footer{padding:16px;margin-top:auto}
+.logout-btn{display:flex;align-items:center;gap:8px;color:var(--text3);cursor:pointer;font-size:13px;padding:8px;border-radius:8px;border:none;background:none;width:100%;font-family:var(--font-body)}
+.logout-btn:hover{color:var(--red);background:var(--red3)}
+
+/* CONTENT */
+#content{flex:1;overflow-y:auto;position:relative;z-index:1}
+.page{padding:24px;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.page-header{display:flex;align-items:center;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.page-title{font-family:var(--font-display);font-size:18px;font-weight:700;letter-spacing:1px;flex:1}
+.page-sub{font-size:13px;color:var(--text2);margin-top:2px}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius2);overflow:hidden}
+.card-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.card-body{padding:20px}
+.card-title{font-weight:700;font-size:15px;flex:1}
+.card-actions{display:flex;gap:8px}
+
+/* STAT CARDS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius2);padding:20px;position:relative;overflow:hidden;transition:var(--trans)}
+.stat-card:hover{border-color:var(--border2);transform:translateY(-1px)}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.stat-red::before{background:var(--red)}.stat-blue::before{background:var(--blue)}.stat-green::before{background:var(--green)}.stat-yellow::before{background:var(--yellow)}
+.stat-icon{font-size:28px;margin-bottom:10px;opacity:.8}
+.stat-value{font-family:var(--font-display);font-size:28px;font-weight:800;line-height:1;margin-bottom:4px}
+.stat-label{font-size:12px;color:var(--text2);font-weight:500;text-transform:uppercase;letter-spacing:.5px}
+.stat-sub{font-size:12px;color:var(--text3);margin-top:4px}
+
+/* TABLES */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+thead th{text-align:left;padding:10px 14px;font-size:11px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border);white-space:nowrap;font-weight:500}
+tbody tr{border-bottom:1px solid var(--border);transition:var(--trans)}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--bg3)}
+tbody td{padding:10px 14px;font-size:14px;vertical-align:middle}
+.td-mono{font-family:var(--font-mono);font-size:12px}
+.td-actions{display:flex;gap:6px;justify-content:flex-end}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;font-family:var(--font-mono);letter-spacing:.5px;white-space:nowrap}
+.badge-red{background:var(--red3);color:var(--red);border:1px solid rgba(230,57,70,.3)}
+.badge-green{background:var(--green3);color:var(--green);border:1px solid rgba(6,214,160,.3)}
+.badge-blue{background:var(--blue3);color:var(--blue);border:1px solid rgba(58,134,255,.3)}
+.badge-yellow{background:var(--yellow3);color:var(--yellow);border:1px solid rgba(255,183,3,.3)}
+.badge-gray{background:rgba(255,255,255,.05);color:var(--text2);border:1px solid var(--border)}
+.dot-pulse{width:7px;height:7px;border-radius:50%;display:inline-block;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* FORMS */
+.form-row{display:grid;gap:14px;margin-bottom:14px}
+.form-row.cols-2{grid-template-columns:1fr 1fr}
+.form-row.cols-3{grid-template-columns:1fr 1fr 1fr}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.field input,.field select,.field textarea{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:var(--font-body);font-size:14px;padding:9px 12px;outline:none;transition:var(--trans);width:100%}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue3)}
+.field select option{background:var(--bg3)}
+.field textarea{resize:vertical;min-height:80px}
+
+/* PROGRESS */
+.progress-bar{height:6px;background:var(--bg4);border-radius:3px;overflow:hidden;margin-top:4px}
+.progress-fill{height:100%;border-radius:3px;transition:width .5s ease;background:var(--green)}
+.progress-fill.warn{background:var(--yellow)}
+.progress-fill.danger{background:var(--red)}
+
+/* CHECKLIST ITEMS */
+.check-item{display:flex;align-items:flex-start;gap:14px;padding:12px 16px;border-radius:var(--radius);border:1px solid var(--border);margin-bottom:6px;transition:var(--trans);cursor:pointer}
+.check-item:hover{border-color:var(--border2);background:var(--bg3)}
+.check-item.checked{border-color:rgba(6,214,160,.3);background:rgba(6,214,160,.04)}
+.check-item.low{border-color:rgba(255,183,3,.3);background:rgba(255,183,3,.04)}
+.checkbox{width:20px;height:20px;border-radius:6px;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:var(--trans);margin-top:2px}
+.checkbox.checked{background:var(--green);border-color:var(--green)}
+.check-label{flex:1}
+.check-name{font-weight:600;font-size:14px}
+.check-detail{font-size:12px;color:var(--text2);margin-top:2px}
+.check-qty{font-family:var(--font-mono);font-size:12px;color:var(--text3)}
+
+/* CATEGORY SECTION */
+.cat-section{margin-bottom:20px}
+.cat-header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--bg3);border-radius:var(--radius);margin-bottom:8px;cursor:pointer;border:1px solid var(--border)}
+.cat-header:hover{border-color:var(--border2)}
+.cat-title{font-weight:700;font-size:14px;flex:1;font-family:var(--font-mono)}
+.cat-count{font-size:12px;color:var(--text3);font-family:var(--font-mono)}
+.cat-toggle{color:var(--text3);transition:transform .2s}
+.cat-toggle.open{transform:rotate(90deg)}
+.cat-body{display:none}
+.cat-body.open{display:block}
+
+/* MODAL */
+#modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)}
+#modal-overlay.show{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius2);width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 48px rgba(0,0,0,.6);animation:slideUp .2s ease}
+@keyframes slideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.modal-header{padding:20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.modal-title{font-weight:700;font-size:16px;flex:1}
+.modal-close{background:none;border:none;color:var(--text3);cursor:pointer;font-size:20px;padding:2px 8px;border-radius:6px;font-family:var(--font-body)}
+.modal-close:hover{color:var(--red);background:var(--red3)}
+.modal-body{padding:20px}
+.modal-footer{padding:16px 20px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end}
+
+/* TOAST */
+#toast-container{position:fixed;top:70px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 16px;font-size:14px;box-shadow:var(--shadow);animation:slideIn .2s ease;display:flex;align-items:center;gap:10px;max-width:340px;pointer-events:all}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+.toast.success{border-color:rgba(6,214,160,.4);color:var(--green)}
+.toast.error{border-color:rgba(230,57,70,.4);color:var(--red)}
+.toast.info{border-color:rgba(58,134,255,.4);color:var(--blue)}
+.toast-out{animation:slideIn .2s ease reverse}
+
+/* EMPTY STATE */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text3)}
+.empty-icon{font-size:48px;margin-bottom:16px;opacity:.5}
+.empty-title{font-size:16px;font-weight:600;color:var(--text2);margin-bottom:8px}
+.empty-sub{font-size:13px}
+
+/* SEARCH/FILTER BAR */
+.filter-bar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.filter-bar input,.filter-bar select{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:var(--font-body);font-size:14px;padding:8px 12px;outline:none;flex:1;min-width:140px}
+.filter-bar input:focus,.filter-bar select:focus{border-color:var(--blue)}
+
+/* SECTION TITLE */
+.section-title{font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text3);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* VEHICLE CARD */
+.vehicle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.vehicle-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius2);padding:20px;cursor:pointer;transition:var(--trans);position:relative;overflow:hidden}
+.vehicle-card::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--blue);transform:scaleX(0);transition:transform .25s}
+.vehicle-card:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:var(--shadow)}
+.vehicle-card:hover::after{transform:scaleX(1)}
+.vehicle-card.als::after{background:var(--red)}
+.vehicle-name{font-family:var(--font-display);font-size:15px;font-weight:700;margin-bottom:4px}
+.vehicle-plate{font-family:var(--font-mono);font-size:18px;font-weight:700;color:var(--text2);margin-bottom:12px;letter-spacing:2px}
+.vehicle-info{font-size:12px;color:var(--text3);display:flex;gap:12px}
+.vehicle-actions{display:flex;gap:6px;margin-top:14px}
+
+/* IMPORT/EXPORT */
+.import-zone{border:2px dashed var(--border2);border-radius:var(--radius2);padding:40px;text-align:center;cursor:pointer;transition:var(--trans)}
+.import-zone:hover,.import-zone.drag{border-color:var(--blue);background:var(--blue3)}
+.import-zone input{display:none}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  .page{padding:16px}
+  .stats-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .form-row.cols-2,.form-row.cols-3{grid-template-columns:1fr}
+  .vehicle-grid{grid-template-columns:1fr}
+  .page-header{flex-direction:column;align-items:flex-start}
+  .td-hide{display:none}
+}
+
+/* PRINT */
+@media print{
+  #topbar,#sidebar,#toast-container,.no-print{display:none!important}
+  body,#app,#content{overflow:visible;height:auto;position:static}
+  #body{display:block}
+  .page{padding:0}
+  body{background:#fff;color:#000}
+  .card{border:1px solid #ccc}
+  table{font-size:11px}
+}
+
+/* LOADING */
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid var(--border2);border-top-color:var(--blue);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* SWITCH */
+.switch{position:relative;display:inline-block;width:40px;height:22px}
+.switch input{opacity:0;width:0;height:0}
+.slider-sw{position:absolute;cursor:pointer;inset:0;background:var(--bg4);border-radius:22px;transition:.2s}
+.slider-sw::before{content:'';position:absolute;height:16px;width:16px;left:3px;bottom:3px;background:var(--text2);border-radius:50%;transition:.2s}
+input:checked+.slider-sw{background:var(--green)}
+input:checked+.slider-sw::before{transform:translateX(18px);background:#fff}
+
+.text-center{text-align:center}
+.text-right{text-align:right}
+.mt-1{margin-top:8px}.mt-2{margin-top:16px}.mt-3{margin-top:24px}
+.mb-1{margin-bottom:8px}.mb-2{margin-bottom:16px}.mb-3{margin-bottom:24px}
+.flex{display:flex}.items-center{align-items:center}.gap-2{gap:8px}.gap-3{gap:12px}.flex-1{flex:1}
+.text-sm{font-size:13px}.text-xs{font-size:12px}.text-muted{color:var(--text2)}
+.fw-bold{font-weight:700}.font-mono{font-family:var(--font-mono)}
+.w-full{width:100%}
+</style>
+</head>
+<body>
+
+<!-- ══ LOADING SCREEN ══ -->
+<div id="loading-screen">
+  <div class="logo">ALS PRO</div>
+  <div class="spinner"></div>
+  <div class="sub">กำลังเชื่อมต่อ Firebase...</div>
+</div>
+
+<!-- ══ LOGIN PAGE ══ -->
+<div id="login-page">
+  <div class="login-card">
+    <div class="login-logo">ALS PRO</div>
+    <div class="login-badge">EMERGENCY VEHICLE SYSTEM</div>
+    <div class="login-sub">ระบบตรวจสอบรถปฏิบัติการ</div>
+    <div id="login-error"></div>
+    <div class="form-group">
+      <label>ชื่อผู้ใช้</label>
+      <input id="l-user" type="text" placeholder="username" autocomplete="username">
+    </div>
+    <div class="form-group">
+      <label>รหัสผ่าน</label>
+      <input id="l-pass" type="password" placeholder="password" autocomplete="current-password">
+    </div>
+    <button class="btn btn-red btn-block" onclick="doLogin()">🔐 เข้าสู่ระบบ</button>
+    <div class="login-hint">admin / als2024 · operator / op1234</div>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="app">
+  <!-- TOPBAR -->
+  <header id="topbar">
+    <button id="menu-toggle" onclick="toggleSidebar()">☰</button>
+    <div class="logo">ALS PRO</div>
+    <div class="sep"></div>
+    <div id="breadcrumb">🏠 <span id="bread-text">Dashboard</span></div>
+    <div id="online-indicator">
+      <div class="dot"></div>
+      <span id="online-text">OFFLINE</span>
+    </div>
+    <div id="user-badge" onclick="showUserMenu()">
+      <div class="avatar" id="user-avatar">A</div>
+      <span id="user-name-top">ผู้ใช้</span>
+    </div>
+  </header>
+
+  <!-- BODY -->
+  <div id="body">
+    <!-- SIDEBAR -->
+    <nav id="sidebar">
+      <div class="sidebar-section">เมนูหลัก</div>
+      <div class="nav-item active" data-view="dashboard" onclick="navigate('dashboard')">
+        <span class="nav-icon">🏠</span><span class="nav-label">Dashboard</span>
+      </div>
+      <div class="nav-item" data-view="vehicles" onclick="navigate('vehicles')">
+        <span class="nav-icon">🚑</span><span class="nav-label">รถปฏิบัติการ</span>
+      </div>
+      <div class="nav-item" data-view="checklist" onclick="navigate('checklist')">
+        <span class="nav-icon">✅</span><span class="nav-label">เริ่มตรวจสอบ</span>
+      </div>
+      <div class="nav-item" data-view="history" onclick="navigate('history')">
+        <span class="nav-icon">📋</span><span class="nav-label">ประวัติการตรวจ</span>
+      </div>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section">จัดการข้อมูล</div>
+      <div class="nav-item" data-view="equipment" onclick="navigate('equipment')">
+        <span class="nav-icon">🔧</span><span class="nav-label">อุปกรณ์</span>
+      </div>
+      <div class="nav-item" data-view="personnel" onclick="navigate('personnel')">
+        <span class="nav-icon">👥</span><span class="nav-label">บุคลากร</span>
+      </div>
+      <div class="nav-item" data-view="importexport" onclick="navigate('importexport')">
+        <span class="nav-icon">📊</span><span class="nav-label">นำเข้า/ส่งออก</span>
+      </div>
+      <div class="nav-item" id="nav-settings" data-view="settings" onclick="navigate('settings')" style="display:none">
+        <span class="nav-icon">⚙️</span><span class="nav-label">ตั้งค่าระบบ</span>
+      </div>
+      <div class="sidebar-footer">
+        <button class="logout-btn" onclick="doLogout()">
+          <span>🚪</span> ออกจากระบบ
+        </button>
+      </div>
+    </nav>
+
+    <!-- CONTENT -->
+    <main id="content">
+      <div id="page-content" class="page"></div>
+    </main>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay" onclick="closeModalOnOverlay(event)">
+  <div class="modal" id="modal-box">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Modal</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div id="toast-container"></div>
+
+<script>
+// ══════════════════════════════════════════
+// DATABASE MODULE — Firebase Firestore v8
+// ══════════════════════════════════════════
+const DB = (() => {
+  const firebaseConfig = {
+    apiKey: "AIzaSyBN-1tx4O24umLUZ-Gw2FDbuVMc8-b-gnI",
+    authDomain: "als-my-01.firebaseapp.com",
+    projectId: "als-my-01",
+    storageBucket: "als-my-01.firebasestorage.app",
+    messagingSenderId: "277428233867",
+    appId: "1:277428233867:web:2f2651f635dcd5354a568e",
+    measurementId: "G-64351KF7GB"
+  };
+
+  let db;
+
+  async function init() {
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    db = firebase.firestore();
+    // Enable offline persistence
+    try {
+      await db.enablePersistence({ synchronizeTabs: true });
+    } catch (err) {
+      if (err.code === 'failed-precondition') {
+        console.warn('Firestore persistence: multiple tabs open');
+      } else if (err.code === 'unimplemented') {
+        console.warn('Firestore persistence: browser not supported');
+      }
+    }
+    return db;
+  }
+
+  // สร้าง numeric ID เพื่อให้ตรงกับ UI เดิม
+  async function generateNumericId(collectionName) {
+    const snapshot = await db.collection(collectionName)
+                             .orderBy('id', 'desc')
+                             .limit(1)
+                             .get();
+    if (snapshot.empty) return 1;
+    return snapshot.docs[0].data().id + 1;
+  }
+
+  async function add(collection, obj) {
+    const newId = await generateNumericId(collection);
+    const dataToSave = { ...obj, id: newId };
+    await db.collection(collection).doc(String(newId)).set(dataToSave);
+    return newId;
+  }
+
+  async function put(collection, obj) {
+    const id = obj.id;
+    await db.collection(collection).doc(String(id)).set(obj, { merge: true });
+    return id;
+  }
+
+  async function del(collection, id) {
+    await db.collection(collection).doc(String(id)).delete();
+  }
+
+  async function get(collection, id) {
+    const doc = await db.collection(collection).doc(String(id)).get();
+    return doc.exists ? doc.data() : null;
+  }
+
+  async function getAll(collection) {
+    const snapshot = await db.collection(collection).get();
+    const items = snapshot.docs.map(doc => doc.data());
+    return items.sort((a, b) => a.id - b.id);
+  }
+
+  async function clear(collection) {
+    const snapshot = await db.collection(collection).get();
+    const batch = db.batch();
+    snapshot.docs.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+  }
+
+  async function count(collection) {
+    const snapshot = await db.collection(collection).get();
+    return snapshot.size;
+  }
+
+  return { init, add, put, del, get, getAll, clear, count };
+})();
+
+// ══════════════════════════════════════════
+// AUTH MODULE
+// ══════════════════════════════════════════
+const Auth = (() => {
+  let _user = null;
+
+  async function hashPwd(p) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p));
+    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+
+  async function login(username, password) {
+    const users = await DB.getAll('users');
+    const h = await hashPwd(password);
+    const user = users.find(u => u.username === username && u.passwordHash === h && u.active);
+    if (user) { _user = user; sessionStorage.setItem('als_user', JSON.stringify(user)); return user; }
+    return null;
+  }
+
+  function logout() { _user = null; sessionStorage.removeItem('als_user'); }
+
+  function restore() {
+    const s = sessionStorage.getItem('als_user');
+    if (s) { try { _user = JSON.parse(s); return _user; } catch {} }
+    return null;
+  }
+
+  function current() { return _user; }
+  function isAdmin() { return _user && _user.role === 'admin'; }
+
+  return { login, logout, restore, current, isAdmin, hashPwd };
+})();
+
+// ══════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════
+function toast(msg, type='info', duration=3200) {
+  const icons = {info:'ℹ️',success:'✅',error:'❌',warning:'⚠️'};
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => { el.classList.add('toast-out'); setTimeout(()=>el.remove(), 200); }, duration);
+}
+
+function showModal(title, bodyHTML, footerHTML) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = bodyHTML;
+  document.getElementById('modal-footer').innerHTML = footerHTML || '<button class="btn btn-ghost" onclick="closeModal()">ปิด</button>';
+  document.getElementById('modal-overlay').classList.add('show');
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('show'); }
+function closeModalOnOverlay(e) { if(e.target === document.getElementById('modal-overlay')) closeModal(); }
+
+function confirm(msg, cb) {
+  showModal('ยืนยัน', `<p style="font-size:15px">${msg}</p>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">ยกเลิก</button>
+     <button class="btn btn-red" onclick="closeModal();(${cb.toString()})()">ยืนยัน</button>`);
+}
+
+function fmtDate(d) { return d ? new Date(d).toLocaleDateString('th-TH',{day:'2-digit',month:'short',year:'2-digit'}) : '-'; }
+function fmtDateTime(d) { return d ? new Date(d).toLocaleString('th-TH',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '-'; }
+function uid() { return Date.now() + Math.random().toString(36).slice(2); }
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+function closeSidebarOnMobile() {
+  if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
+}
+
+// ══════════════════════════════════════════
+// ROUTER
+// ══════════════════════════════════════════
+let currentView = 'dashboard';
+
+function navigate(view, params) {
+  currentView = view;
+  closeSidebarOnMobile();
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const active = document.querySelector(`.nav-item[data-view="${view}"]`);
+  if (active) active.classList.add('active');
+  const titles = {
+    dashboard:'🏠 Dashboard',vehicles:'🚑 รถปฏิบัติการ',checklist:'✅ เริ่มตรวจสอบ',
+    history:'📋 ประวัติการตรวจ',equipment:'🔧 จัดการอุปกรณ์',personnel:'👥 บุคลากร',
+    importexport:'📊 นำเข้า/ส่งออก',settings:'⚙️ ตั้งค่าระบบ'
+  };
+  document.getElementById('bread-text').textContent = titles[view] || view;
+  const renderers = {
+    dashboard: renderDashboard, vehicles: renderVehicles, checklist: renderChecklist,
+    history: renderHistory, equipment: renderEquipment, personnel: renderPersonnel,
+    importexport: renderImportExport, settings: renderSettings
+  };
+  if (renderers[view]) renderers[view](params);
+}
+
+// ══════════════════════════════════════════
+// DEFAULT DATA SEED
+// ══════════════════════════════════════════
+async function seedDefault() {
+  const users = await DB.getAll('users');
+  if (users.length > 0) return;
+
+  const h = await Auth.hashPwd('als2024');
+  const h2 = await Auth.hashPwd('op1234');
+  await DB.add('users', {username:'admin',passwordHash:h,name:'ผู้ดูแลระบบ',role:'admin',phone:'0800000001',active:true});
+  await DB.add('users', {username:'operator',passwordHash:h2,name:'จนท.ปฏิบัติการ',role:'operator',phone:'0800000002',active:true});
+
+  const vId = await DB.add('vehicles', {name:'รถ ALS-01 ตัวอย่าง',plateNumber:'กข-1234',type:'ALS',station:'สถานีปฏิบัติการฉุกเฉิน',active:true});
+
+  const cats = [
+    'ทางเดินหายใจ','ระบบไหลเวียนโลหิต','การเข้าถึงหลอดเลือดดำ',
+    'ยาฉุกเฉิน','เคลื่อนย้ายผู้ป่วย','แผลและห้ามเลือด','ประเมินผู้ป่วย'
+  ];
+  const catIds = [];
+  for (let i=0; i<cats.length; i++) {
+    const id = await DB.add('categories', {vehicleId:vId,name:cats[i],order:i});
+    catIds.push(id);
+  }
+
+  const equipDef = [
+    [catIds[0],[['กระเป๋าช่วยหายใจ BVM ผู้ใหญ่','ชิ้น',1,1],['กระเป๋าช่วยหายใจ BVM เด็ก','ชิ้น',1,1],['หน้ากาก Oxygen Mask ผู้ใหญ่','ชิ้น',5,2],['ท่อหายใจ OPA ชุด','ชุด',1,1],['ETT ขนาด 7.0','ชิ้น',3,1],['ETT ขนาด 7.5','ชิ้น',3,1],['Laryngoscope + blade','ชุด',1,1],['เครื่อง Suction','เครื่อง',1,1],['สาย Suction Catheter','เส้น',5,2],['ถังออกซิเจน','ถัง',1,1],['Pulse oximeter','เครื่อง',1,1]]],
+    [catIds[1],[['Defibrillator/Monitor','เครื่อง',1,1],['Electrode pads','คู่',2,1],['Cardiac leads','ชุด',1,1],['เครื่อง AED','เครื่อง',1,1],['Stethoscope','ชิ้น',1,1],['Blood pressure cuff ผู้ใหญ่','ชิ้น',1,1],['Blood pressure cuff เด็ก','ชิ้น',1,1]]],
+    [catIds[2],[['IV catheter 18G','เส้น',5,2],['IV catheter 20G','เส้น',5,2],['IV catheter 22G','เส้น',5,2],['IV set','ชุด',5,2],['NSS 0.9% 1000ml','ถุง',4,2],['NSS 0.9% 500ml','ถุง',4,2],['LRS 1000ml','ถุง',2,1],['Three-way stopcock','ชิ้น',5,2],['Tourniquet','เส้น',2,1],['ผ้าพลาสเตอร์','ม้วน',2,1]]],
+    [catIds[3],[['Epinephrine 1mg (1:1000)','ampule',10,3],['Atropine 0.6mg','ampule',5,2],['Sodium bicarbonate','ampule',5,2],['Diazepam','ampule',5,2],['Naloxone 0.4mg','ampule',5,2],['50% Dextrose','ampule',5,2],['Amiodarone','ampule',5,2],['Aspirin 300mg','เม็ด',10,5],['Nitroglycerin spray','ขวด',1,1],['Activated charcoal','ซอง',2,1]]],
+    [catIds[4],[['Scoop stretcher','ชิ้น',1,1],['Long spine board','ชิ้น',1,1],['Cervical collar S','ชิ้น',1,1],['Cervical collar M','ชิ้น',1,1],['Cervical collar L','ชิ้น',1,1],['Head immobilizer','ชุด',1,1],['Straps/Belts','เส้น',6,3],['KED Vest','ชิ้น',1,1],['Traction Splint','ชิ้น',1,1],['SAM Splint','ชิ้น',6,3]]],
+    [catIds[5],[['Gauze 4x4','ชิ้น',20,5],['Elastic bandage 3"','ม้วน',5,2],['Elastic bandage 4"','ม้วน',5,2],['Triangular bandage','ผืน',5,2],['CAT Tourniquet','ชิ้น',2,1],['ถุงมือปลอดเชื้อ','คู่',10,3],['ถุงมือไม่ปลอดเชื้อ','คู่',20,5],['Burn dressing','ชิ้น',2,1]]],
+    [catIds[6],[['Glucometer','เครื่อง',1,1],['แถบ Glucometer','แถบ',50,10],['ปรอทวัดไข้','อัน',1,1],['Penlight','อัน',2,1],['Capnography','เครื่อง',1,1]]],
+  ];
+
+  for (const [cId, items] of equipDef) {
+    for (const [name,unit,qty,minQty] of items) {
+      await DB.add('equipment', {categoryId:cId,vehicleId:vId,name,unit,quantity:qty,minQuantity:minQty,notes:'',active:true});
+    }
+  }
+
+  const personnelDef = [
+    ['นายสมชาย ใจดี','แพทย์ฉุกเฉิน (EMT-P)','1234567890123','0811111111'],
+    ['นางสาวสมหญิง รักษ์ดี','นักปฏิบัติการ (AEMT)','1234567890124','0822222222'],
+    ['นายวิชัย ขับดี','พนักงานขับรถ','1234567890125','0833333333'],
+  ];
+  for (const [name,role,licenseNo,phone] of personnelDef) {
+    await DB.add('personnel', {vehicleId:vId,name,role,licenseNo,phone,active:true});
+  }
+
+  toast('ข้อมูลตัวอย่างถูกโหลดเรียบร้อย','success');
+}
+
+// ══════════════════════════════════════════
+// ONLINE/OFFLINE
+// ══════════════════════════════════════════
+function updateOnlineStatus() {
+  const ind = document.getElementById('online-indicator');
+  const txt = document.getElementById('online-text');
+  if (navigator.onLine) {
+    ind.className = 'online'; txt.textContent = 'ONLINE';
+  } else {
+    ind.className = 'offline'; txt.textContent = 'OFFLINE';
+  }
+}
+
+// ══════════════════════════════════════════
+// LOGIN / LOGOUT
+// ══════════════════════════════════════════
+async function doLogin() {
+  const u = document.getElementById('l-user').value.trim();
+  const p = document.getElementById('l-pass').value;
+  const err = document.getElementById('login-error');
+  err.style.display = 'none';
+  if (!u || !p) { err.style.display = 'block'; err.textContent = '❌ กรุณากรอกชื่อผู้ใช้และรหัสผ่าน'; return; }
+  const user = await Auth.login(u, p);
+  if (user) {
+    startApp(user);
+  } else {
+    err.style.display = 'block';
+    err.textContent = '❌ ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+  }
+}
+
+function doLogout() {
+  Auth.logout();
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('login-page').classList.add('visible');
+  document.getElementById('l-pass').value = '';
+}
+
+function startApp(user) {
+  document.getElementById('login-page').classList.remove('visible');
+  document.getElementById('app').classList.add('visible');
+  document.getElementById('user-name-top').textContent = user.name;
+  document.getElementById('user-avatar').textContent = (user.name || 'U').charAt(0);
+  if (Auth.isAdmin()) document.getElementById('nav-settings').style.display = 'flex';
+  navigate('dashboard');
+}
+
+function showUserMenu() {
+  const u = Auth.current();
+  showModal(`ผู้ใช้: ${u.name}`,
+    `<div class="flex gap-3 items-center mb-2">
+       <div class="avatar" style="width:44px;height:44px;font-size:20px">${u.name.charAt(0)}</div>
+       <div><div class="fw-bold">${u.name}</div><div class="text-sm text-muted">${u.username} · ${u.role}</div></div>
+     </div>
+     <hr style="border-color:var(--border);margin:12px 0">
+     <button class="btn btn-ghost w-full" onclick="closeModal();navigate('settings')">⚙️ เปลี่ยนรหัสผ่าน</button>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">ปิด</button>
+     <button class="btn btn-red btn-sm" onclick="closeModal();doLogout()">🚪 ออกจากระบบ</button>`);
+}
+
+// ══════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════
+async function renderDashboard() {
+  const pg = document.getElementById('page-content');
+  pg.innerHTML = `<div class="flex items-center gap-2 mb-3"><div class="spinner"></div><span class="text-muted">กำลังโหลด...</span></div>`;
+
+  const [vehicles, sessions, equipment, personnel] = await Promise.all([
+    DB.getAll('vehicles'), DB.getAll('sessions'), DB.getAll('equipment'), DB.getAll('personnel')
+  ]);
+
+  const today = new Date().toDateString();
+  const todaySessions = sessions.filter(s => new Date(s.date).toDateString() === today);
+  const completedToday = todaySessions.filter(s => s.status === 'completed').length;
+  const activeVehicles = vehicles.filter(v => v.active).length;
+  const lowStock = equipment.filter(e => e.active && e.quantity < e.minQuantity).length;
+
+  const recentSessions = sessions.sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,8);
+  const vehicleMap = Object.fromEntries(vehicles.map(v=>[v.id,v]));
+
+  const lowItems = equipment.filter(e => e.active && e.quantity < e.minQuantity).slice(0,6);
+
+  pg.innerHTML = `
+  <div class="page-header">
+    <div>
+      <div class="page-title">DASHBOARD</div>
+      <div class="page-sub">วันที่ ${new Date().toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
+    </div>
+    <button class="btn btn-red" onclick="navigate('checklist')">+ เริ่มตรวจสอบใหม่</button>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card stat-blue">
+      <div class="stat-icon">🚑</div>
+      <div class="stat-value">${activeVehicles}</div>
+      <div class="stat-label">รถปฏิบัติการ</div>
+      <div class="stat-sub">Active vehicles</div>
+    </div>
+    <div class="stat-card stat-green">
+      <div class="stat-icon">📋</div>
+      <div class="stat-value">${todaySessions.length}</div>
+      <div class="stat-label">ตรวจสอบวันนี้</div>
+      <div class="stat-sub">✅ สำเร็จ ${completedToday} รายการ</div>
+    </div>
+    <div class="stat-card stat-yellow" style="${lowStock>0?'cursor:pointer':''}" onclick="${lowStock>0?"navigate('equipment')":''}" >
+      <div class="stat-icon">⚠️</div>
+      <div class="stat-value">${lowStock}</div>
+      <div class="stat-label">อุปกรณ์ต่ำกว่ากำหนด</div>
+      <div class="stat-sub">Low stock items</div>
+    </div>
+    <div class="stat-card stat-red">
+      <div class="stat-icon">👥</div>
+      <div class="stat-value">${personnel.filter(p=>p.active).length}</div>
+      <div class="stat-label">บุคลากร</div>
+      <div class="stat-sub">Active personnel</div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px" class="dash-grid">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📋 การตรวจสอบล่าสุด</span>
+        <button class="btn btn-ghost btn-sm" onclick="navigate('history')">ดูทั้งหมด</button>
+      </div>
+      <div class="card-body" style="padding:0">
+        ${recentSessions.length === 0 ? '<div class="empty-state" style="padding:30px"><div class="empty-icon">📋</div><div class="empty-title">ยังไม่มีการตรวจสอบ</div></div>' :
+        `<div class="table-wrap"><table>
+          <thead><tr><th>วันที่</th><th>รถ</th><th>สถานะ</th></tr></thead>
+          <tbody>
+          ${recentSessions.map(s=>`
+            <tr style="cursor:pointer" onclick="viewSession(${s.id})">
+              <td class="td-mono">${fmtDateTime(s.date)}</td>
+              <td>${vehicleMap[s.vehicleId]?.name||'-'}</td>
+              <td>${s.status==='completed'?'<span class="badge badge-green">✅ สำเร็จ</span>':'<span class="badge badge-yellow">⏳ ร่าง</span>'}</td>
+            </tr>`).join('')}
+          </tbody></table></div>`}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">⚠️ อุปกรณ์ต่ำกว่ากำหนด</span>
+        <button class="btn btn-ghost btn-sm" onclick="navigate('equipment')">จัดการ</button>
+      </div>
+      <div class="card-body" style="padding:0">
+        ${lowItems.length === 0 ?
+          `<div class="empty-state" style="padding:30px"><div class="empty-icon">✅</div><div class="empty-title">อุปกรณ์เพียงพอทุกรายการ</div></div>` :
+          `<div class="table-wrap"><table>
+            <thead><tr><th>อุปกรณ์</th><th>มีอยู่</th><th>ขั้นต่ำ</th></tr></thead>
+            <tbody>${lowItems.map(e=>`
+              <tr>
+                <td>${e.name}</td>
+                <td class="td-mono" style="color:var(--red)">${e.quantity} ${e.unit}</td>
+                <td class="td-mono text-muted">${e.minQuantity}</td>
+              </tr>`).join('')}
+            </tbody></table></div>`}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">🚑 สถานะรถปฏิบัติการ</span></div>
+    <div class="card-body">
+      <div class="vehicle-grid">
+      ${vehicles.filter(v=>v.active).map(v=>{
+        const vs = sessions.filter(s=>s.vehicleId===v.id && new Date(s.date).toDateString()===today);
+        const done = vs.filter(s=>s.status==='completed').length;
+        return `<div class="vehicle-card ${v.type.toLowerCase()}" onclick="navigate('vehicles')">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="badge badge-${v.type==='ALS'?'red':'blue'}">${v.type}</span>
+            ${done>0?'<span class="badge badge-green">✅ ตรวจแล้ว</span>':'<span class="badge badge-gray">⏳ รอตรวจ</span>'}
+          </div>
+          <div class="vehicle-name">${v.name}</div>
+          <div class="vehicle-plate">${v.plateNumber}</div>
+          <div class="vehicle-info"><span>📍 ${v.station}</span></div>
+        </div>`}).join('') || '<div class="text-muted">ยังไม่มีรถปฏิบัติการ</div>'}
+      </div>
+    </div>
+  </div>`;
+  document.querySelector('.dash-grid').style.cssText += ';grid-template-columns:1fr 1fr';
+}
+
+// ══════════════════════════════════════════
+// VEHICLES
+// ══════════════════════════════════════════
+async function renderVehicles() {
+  const pg = document.getElementById('page-content');
+  const vehicles = await DB.getAll('vehicles');
+
+  pg.innerHTML = `
+  <div class="page-header">
+    <div><div class="page-title">รถปฏิบัติการ</div><div class="page-sub">จัดการรถ ALS/BLS ทั้งหมด</div></div>
+    <button class="btn btn-red" onclick="showVehicleModal()">+ เพิ่มรถ</button>
+  </div>
+  <div class="vehicle-grid" id="v-grid">
+  ${vehicles.length===0?'<div class="empty-state"><div class="empty-icon">🚑</div><div class="empty-title">ยังไม่มีรถปฏิบัติการ</div><div class="empty-sub">กด "+ เพิ่มรถ" เพื่อเริ่มต้น</div></div>':''}
+  ${vehicles.map(v=>`
+    <div class="vehicle-card ${v.type.toLowerCase()}" style="${!v.active?'opacity:.5':''}">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="badge badge-${v.type==='ALS'?'red':'blue'}">${v.type}</span>
+        <span class="badge badge-${v.active?'green':'gray'}">${v.active?'ใช้งาน':'ปิดใช้งาน'}</span>
+      </div>
+      <div class="vehicle-name">${v.name}</div>
+      <div class="vehicle-plate">${v.plateNumber}</div>
+      <div class="vehicle-info" style="margin-bottom:10px"><span>📍 ${v.station}</span></div>
+      <div class="vehicle-actions">
+        <button class="btn btn-ghost btn-sm" onclick="navigate('equipment',{vehicleId:${v.id}})">🔧 อุปกรณ์</button>
+        <button class="btn btn-ghost btn-sm" onclick="navigate('personnel',{vehicleId:${v.id}})">👥 บุคลากร</button>
+        <button class="btn btn-icon" onclick="showVehicleModal(${v.id})" title="แก้ไข">✏️</button>
+        <button class="btn btn-icon" onclick="deleteVehicle(${v.id})" title="ลบ">🗑️</button>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function showVehicleModal(id) {
+  DB.getAll('vehicles').then(vehicles => {
+    const v = id ? vehicles.find(x=>x.id===id) : null;
+    showModal(id?'แก้ไขรถ':'เพิ่มรถปฏิบัติการ',
+      `<div class="form-row"><div class="field"><label>ชื่อรถ</label><input id="v-name" value="${v?.name||''}" placeholder="เช่น รถ ALS-01"></div></div>
+       <div class="form-row cols-2">
+         <div class="field"><label>ทะเบียน</label><input id="v-plate" value="${v?.plateNumber||''}" placeholder="กข-1234"></div>
+         <div class="field"><label>ประเภท</label><select id="v-type"><option ${v?.type==='ALS'?'selected':''}>ALS</option><option ${v?.type==='BLS'?'selected':''}>BLS</option><option ${v?.type==='FR'?'selected':''}>FR</option></select></div>
+       </div>
+       <div class="form-row"><div class="field"><label>สถานี</label><input id="v-station" value="${v?.station||''}" placeholder="สถานีปฏิบัติการ"></div></div>
+       <div class="field" style="flex-direction:row;align-items:center;gap:10px;margin-top:4px">
+         <label class="switch"><input type="checkbox" id="v-active" ${v?.active!==false?'checked':''}><span class="slider-sw"></span></label>
+         <span class="text-sm">ใช้งาน</span>
+       </div>`,
+      `<button class="btn btn-ghost" onclick="closeModal()">ยกเลิก</button>
+       <button class="btn btn-blue" onclick="saveVehicle(${id||'null'})">💾 บันทึก</button>`);
+  });
+}
+
+async function saveVehicle(id) {
+  const obj = {
+    name: document.getElementById('v-name').value.trim(),
+    plateNumber: document.getElementById('v-plate').value.trim(),
+    type: document.getElementById('v-type').value,
+    station: document.getElementById('v-station').value.trim(),
+    active: document.getElementById('v-active').checked
+  };
+  if (!obj.name || !obj.plateNumber) { toast('กรุณากรอกข้อมูลให้ครบ','error'); return; }
+  if (id) { await DB.put('vehicles', {...obj, id}); toast('แก้ไขข้อมูลรถสำเร็จ','success'); }
+  else { await DB.add('vehicles', obj); toast('เพิ่มรถสำเร็จ','success'); }
+  closeModal(); renderVehicles();
+}
+
+async function deleteVehicle(id) {
+  const v = await DB.get('vehicles', id);
+  confirm(`ต้องการลบรถ "${v?.name}" ใช่ไหม?`, async () => {
+    await DB.del('vehicles', id);
+    toast('ลบรถสำเร็จ','success'); renderVehicles();
+  });
+}
+
+// ══════════════════════════════════════════
+// CHECKLIST SESSION
+// ══════════════════════════════════════════
+let activeSession = null;
+
+async function renderChecklist(params) {
+  const pg = document.getElementById('page-content');
+  const vehicles = await DB.getAll('vehicles');
+  const activeVehicles = vehicles.filter(v=>v.active);
+
+  if (activeVehicles.length === 0) {
+    pg.innerHTML = `<div class="empty-state" style="padding:60px"><div class="empty-icon">🚑</div><div class="empty-title">ยังไม่มีรถปฏิบัติการ</div><div class="empty-sub">กรุณาเพิ่มรถก่อน</div><button class="btn btn-blue mt-2" onclick="navigate('vehicles')">+ เพิ่มรถ</button></div>`;
+    return;
+  }
+
+  if (!activeSession) {
+    pg.innerHTML = `
+    <div class="page-header"><div class="page-title">เริ่มตรวจสอบ</div></div>
+    <div class="card" style="max-width:480px;margin:0 auto">
+      <div class="card-header"><span class="card-title">เลือกรถและวันที่</span></div>
+      <div class="card-body">
+        <div class="form-row"><div class="field"><label>รถปฏิบัติการ</label>
+          <select id="sel-vehicle">
+            ${activeVehicles.map(v=>`<option value="${v.id}">${v.name} (${v.plateNumber})</option>`).join('')}
+          </select></div></div>
+        <div class="form-row cols-2">
+          <div class="field"><label>วันที่</label><input type="date" id="sel-date" value="${new Date().toISOString().split('T')[0]}"></div>
+          <div class="field"><label>กะ</label><select id="sel-shift"><option>เช้า</option><option>บ่าย</option><option>ดึก</option></select></div>
+        </div>
+        <div class="field"><label>หมายเหตุ</label><textarea id="sel-notes" placeholder="หมายเหตุเพิ่มเติม..." rows="2"></textarea></div>
+        <button class="btn btn-red btn-block mt-2" onclick="startSession()">▶ เริ่มตรวจสอบ</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  await renderSessionForm();
+}
+
+async function startSession() {
+  const vehicleId = parseInt(document.getElementById('sel-vehicle').value);
+  const date = document.getElementById('sel-date').value;
+  const shift = document.getElementById('sel-shift').value;
+  const notes = document.getElementById('sel-notes').value;
+
+  const vehicle = await DB.get('vehicles', vehicleId);
+  const user = Auth.current();
+
+  const sessionId = await DB.add('sessions', {
+    vehicleId, userId: user.id, date: new Date(date).toISOString(),
+    shift, status: 'draft', notes, createdAt: new Date().toISOString()
+  });
+
+  const equipment = await DB.getAll('equipment');
+  const vehicleEquip = equipment.filter(e => e.vehicleId === vehicleId && e.active);
+  for (const eq of vehicleEquip) {
+    await DB.add('session_items', {sessionId, equipmentId: eq.id, checked: false, actualQty: eq.quantity, note: ''});
+  }
+
+  activeSession = { id: sessionId, vehicleId, vehicleName: vehicle.name };
+  toast(`เริ่มตรวจสอบ ${vehicle.name} กะ${shift}`, 'info');
+  await renderSessionForm();
+}
+
+async function renderSessionForm() {
+  const pg = document.getElementById('page-content');
+  const session = await DB.get('sessions', activeSession.id);
+  const items = await DB.getAll('session_items');
+  const sessionItems = items.filter(i => i.sessionId === activeSession.id);
+  const equipment = await DB.getAll('equipment');
+  const categories = await DB.getAll('categories');
+  const personnel = await DB.getAll('personnel');
+  const vehiclePersonnel = personnel.filter(p => p.vehicleId === activeSession.vehicleId && p.active);
+
+  const checkedCount = sessionItems.filter(i => i.checked).length;
+  const totalCount = sessionItems.length;
+  const pct = totalCount > 0 ? Math.round(checkedCount/totalCount*100) : 0;
+  const pctClass = pct < 50 ? 'danger' : pct < 80 ? 'warn' : '';
+
+  const vehicleCats = categories.filter(c => c.vehicleId === activeSession.vehicleId).sort((a,b)=>a.order-b.order);
+  const equipMap = Object.fromEntries(equipment.map(e=>[e.id,e]));
+
+  let catsHTML = '';
+  for (const cat of vehicleCats) {
+    const catItems = sessionItems.filter(i => equipMap[i.equipmentId]?.categoryId === cat.id);
+    if (catItems.length === 0) continue;
+    const catChecked = catItems.filter(i=>i.checked).length;
+    catsHTML += `
+    <div class="cat-section">
+      <div class="cat-header" onclick="toggleCat('cat-${cat.id}')">
+        <span class="cat-toggle open" id="cat-arr-${cat.id}">▶</span>
+        <span class="cat-title">${cat.name}</span>
+        <span class="cat-count">${catChecked}/${catItems.length}</span>
+        ${catChecked===catItems.length?'<span class="badge badge-green">✅</span>':''}
+      </div>
+      <div class="cat-body open" id="cat-${cat.id}">
+        ${catItems.map(si => {
+          const eq = equipMap[si.equipmentId];
+          if (!eq) return '';
+          const isLow = eq.quantity < eq.minQuantity;
+          return `<div class="check-item ${si.checked?'checked':''} ${isLow&&!si.checked?'low':''}" onclick="toggleCheck(${si.id})">
+            <div class="checkbox ${si.checked?'checked':''}">${si.checked?'<span style="color:#000;font-size:12px;font-weight:900">✓</span>':''}</div>
+            <div class="check-label">
+              <div class="check-name">${eq.name}</div>
+              <div class="check-detail">
+                <span>มีอยู่: <span class="${isLow?'badge badge-yellow':'badge badge-gray'} td-mono">${eq.quantity} ${eq.unit}</span></span>
+                ${isLow?`<span class="text-xs" style="color:var(--yellow)"> ⚠️ ต่ำกว่าขั้นต่ำ (${eq.minQuantity})</span>`:''}
+              </div>
+            </div>
+            <div>
+              <input type="number" class="td-mono" value="${si.actualQty}" min="0"
+                style="width:70px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 8px;text-align:center"
+                onclick="event.stopPropagation()"
+                onchange="updateQty(${si.id},this.value)">
+              <div class="text-xs text-muted" style="text-align:center">${eq.unit}</div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+
+  pg.innerHTML = `
+  <div class="page-header">
+    <div>
+      <div class="page-title">🚑 ${activeSession.vehicleName}</div>
+      <div class="page-sub">กะ${session.shift} · ${fmtDate(session.date)} · ตรวจแล้ว ${checkedCount}/${totalCount} รายการ</div>
+    </div>
+    <div class="flex gap-2">
+      <button class="btn btn-ghost" onclick="cancelSession()">❌ ยกเลิก</button>
+      <button class="btn btn-green" onclick="completeSession()">✅ บันทึกสำเร็จ</button>
+    </div>
+  </div>
+
+  <div class="card mb-2">
+    <div class="card-body" style="padding:14px 20px">
+      <div class="flex items-center gap-3">
+        <span class="text-sm text-muted">ความคืบหน้า</span>
+        <div class="progress-bar flex-1"><div class="progress-fill ${pctClass}" style="width:${pct}%"></div></div>
+        <span class="font-mono text-sm">${pct}%</span>
+        <button class="btn btn-ghost btn-sm" onclick="checkAll()">✓ เลือกทั้งหมด</button>
+      </div>
+    </div>
+  </div>
+
+  ${vehiclePersonnel.length > 0 ? `
+  <div class="card mb-2">
+    <div class="card-header"><span class="card-title">👥 บุคลากรประจำกะ</span></div>
+    <div class="card-body" style="padding:12px 20px">
+      <div class="flex gap-2" style="flex-wrap:wrap">
+        ${vehiclePersonnel.map(p=>`
+          <div class="flex items-center gap-2" style="background:var(--bg3);padding:8px 12px;border-radius:var(--radius);border:1px solid var(--border)">
+            <input type="checkbox" id="per-${p.id}" checked onchange="updatePersonnelCheck(${p.id},this.checked)" style="accent-color:var(--green)">
+            <span style="font-size:13px"><b>${p.name}</b> · ${p.role}</span>
+          </div>`).join('')}
+      </div>
+    </div>
+  </div>` : ''}
+
+  ${catsHTML}
+
+  <div class="card mt-2">
+    <div class="card-body">
+      <div class="field"><label>หมายเหตุเพิ่มเติม</label>
+        <textarea id="session-notes" rows="2" placeholder="บันทึกหมายเหตุ...">${session.notes||''}</textarea>
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleCat(id) {
+  const body = document.getElementById(id);
+  const arr = document.getElementById(id.replace('cat-','cat-arr-'));
+  body.classList.toggle('open');
+  arr.classList.toggle('open');
+}
+
+async function toggleCheck(itemId) {
+  const items = await DB.getAll('session_items');
+  const item = items.find(i=>i.id===itemId);
+  if (!item) return;
+  await DB.put('session_items', {...item, checked: !item.checked});
+  await renderSessionForm();
+}
+
+async function updateQty(itemId, val) {
+  const items = await DB.getAll('session_items');
+  const item = items.find(i=>i.id===itemId);
+  if (!item) return;
+  await DB.put('session_items', {...item, actualQty: parseFloat(val)||0});
+}
+
+async function checkAll() {
+  const items = await DB.getAll('session_items');
+  const sessionItems = items.filter(i=>i.sessionId===activeSession.id);
+  for (const item of sessionItems) {
+    if (!item.checked) await DB.put('session_items', {...item, checked:true});
+  }
+  await renderSessionForm();
+}
+
+function cancelSession() {
+  confirm('ต้องการยกเลิกการตรวจสอบ? ข้อมูลที่ตรวจแล้วจะถูกลบ', async () => {
+    if (activeSession) {
+      await DB.del('sessions', activeSession.id);
+      const items = await DB.getAll('session_items');
+      for (const i of items.filter(x=>x.sessionId===activeSession.id)) await DB.del('session_items',i.id);
+      activeSession = null;
+    }
+    navigate('checklist');
+  });
+}
+
+async function completeSession() {
+  const notes = document.getElementById('session-notes')?.value || '';
+  await DB.put('sessions', {
+    ...(await DB.get('sessions', activeSession.id)),
+    status: 'completed', notes, completedAt: new Date().toISOString()
+  });
+
+  const items = await DB.getAll('session_items');
+  const equipment = await DB.getAll('equipment');
+  for (const si of items.filter(i=>i.sessionId===activeSession.id)) {
+    const eq = equipment.find(e=>e.id===si.equipmentId);
+    if (eq && si.actualQty !== undefined) {
+      await DB.put('equipment', {...eq, quantity: si.actualQty});
+    }
+  }
+
+  toast('✅ บันทึกการตรวจสอบสำเร็จ', 'success');
+  activeSession = null;
+  navigate('history');
+}
+
+function updatePersonnelCheck(id, checked) {
+  // hook for future personnel attendance tracking
+}
+
+// ══════════════════════════════════════════
+// HISTORY
+// ══════════════════════════════════════════
+async function renderHistory() {
+  const pg = document.getElementById('page-content');
+  const [sessions, vehicles, users] = await Promise.all([
+    DB.getAll('sessions'), DB.getAll('vehicles'), DB.getAll('users')
+  ]);
+
+  const vehicleMap = Object.fromEntries(vehicles.map(v=>[v.id,v]));
+  const userMap = Object.fromEntries(users.map(u=>[u.id,u]));
+  const sorted = sessions.sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+  pg.innerHTML = `
+  <div class="page-header">
+    <div><div class="page-title">ประวัติการตรวจสอบ</div><div class="page-sub">ทั้งหมด ${sessions.length} รายการ</div></div>
+    <button class="btn btn-ghost" onclick="exportHistory()">📤 ส่งออก CSV</button>
+  </div>
+  <div class="filter-bar">
+    <input type="date" id="h-from" placeholder="จากวันที่">
+    <input type="date" id="h-to" placeholder="ถึงวันที่">
+    <select id="h-vehicle"><option value="">-- รถทุกคัน --</option>${vehicles.map(v=>`<option value="${v.id}">${v.name}</option>`).join('')}</select>
+    <select id="h-status"><option value="">-- ทุกสถานะ --</option><option value="completed">สำเร็จ</option><option value="draft">ร่าง</option></select>
+    <button class="btn btn-ghost btn-sm" onclick="renderHistory()">🔍 กรอง</button>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>วันที่/เวลา</th><th>รถ</th><th>กะ</th><th>ผู้ตรวจ</th><th>สถานะ</th><th class="text-right no-print">การดำเนินการ</th></tr></thead>
+      <tbody>
+      ${sorted.length === 0 ? `<tr><td colspan="6" class="text-center" style="padding:40px;color:var(--text3)">ไม่มีประวัติการตรวจสอบ</td></tr>` :
+        sorted.map(s=>`<tr>
+          <td class="td-mono">${fmtDateTime(s.date)}</td>
+          <td>${vehicleMap[s.vehicleId]?.name||'-'}</td>
+          <td>${s.shift||'-'}</td>
+          <td>${userMap[s.userId]?.name||'-'}</td>
+          <td>${s.status==='completed'?'<span class="badge badge-green">✅ สำเร็จ</span>':'<span class="badge badge-yellow">⏳ ร่าง</span>'}</td>
+          <td class="td-actions no-print">
+            <button class="btn btn-ghost btn-sm" onclick="viewSession(${s.id})">👁 ดู</button>
+            <button class="btn btn-icon" onclick="deleteSession(${s.id})">🗑️</button>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>
+  </div>`;
+}
+
+async function viewSession(sessionId) {
+  const session = await DB.get('sessions', sessionId);
+  const items = await DB.getAll('session_items');
+  const equipment = await DB.getAll('equipment');
+  const vehicles = await DB.getAll('vehicles');
+  const categories = await DB.getAll('categories');
+
+  const si = items.filter(i=>i.sessionId===sessionId);
+  const equipMap = Object.fromEntries(equipment.map(e=>[e.id,e]));
+  const vehicle = vehicles.find(v=>v.id===session.vehicleId);
+  const checked = si.filter(i=>i.checked).length;
+
+  showModal(`📋 รายละเอียดการตรวจสอบ`,
+    `<div class="flex gap-2 mb-2 flex-wrap">
+      <span class="badge badge-blue">🚑 ${vehicle?.name||'-'}</span>
+      <span class="badge badge-gray">กะ${session.shift||'-'}</span>
+      <span class="badge badge-gray">📅 ${fmtDate(session.date)}</span>
+      <span class="badge badge-${session.status==='completed'?'green':'yellow'}">${session.status==='completed'?'✅ สำเร็จ':'⏳ ร่าง'}</span>
+    </div>
+    <div class="mb-2"><b>ตรวจแล้ว ${checked}/${si.length} รายการ</b>
+      <div class="progress-bar mt-1"><div class="progress-fill" style="width:${si.length>0?Math.round(checked/si.length*100):0}%"></div></div>
+    </div>
+    ${session.notes ? `<div class="text-sm text-muted mb-2">📝 ${session.notes}</div>` : ''}
+    <div style="max-height:300px;overflow-y:auto">
+    <table style="width:100%;font-size:13px">
+      <thead><tr><th style="padding:6px">อุปกรณ์</th><th style="padding:6px">จำนวน</th><th style="padding:6px">✓</th></tr></thead>
+      <tbody>
+      ${si.map(item => {
+        const eq = equipMap[item.equipmentId];
+        return `<tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:6px">${eq?.name||'-'}</td>
+          <td style="padding:6px;font-family:var(--font-mono)">${item.actualQty} ${eq?.unit||''}</td>
+          <td style="padding:6px">${item.checked?'<span style="color:var(--green)">✅</span>':'<span style="color:var(--text3)">☐</span>'}</td>
+        </tr>`;
+      }).join('')}
+      </tbody>
+    </table>
+    </div>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">ปิด</button>
+     <button class="btn btn-blue btn-sm" onclick="closeModal();printSession(${sessionId})">🖨️ พิมพ์</button>`);
+}
+
+async function deleteSession(id) {
+  confirm('ต้องการลบประวัติการตรวจสอบนี้?', async () => {
+    await DB.del('sessions', id);
+    const items = await DB.getAll('session_items');
+    for (const i of items.filter(x=>x.sessionId===id)) await DB.del('session_items',i.id);
+    toast('ลบสำเร็จ','success'); renderHistory();
+  });
+}
+
+async function exportHistory() {
+  const [sessions,vehicles,users] = await Promise.all([DB.getAll('sessions'),DB.getAll('vehicles'),DB.getAll('users')]);
+  const vehicleMap = Object.fromEntries(vehicles.map(v=>[v.id,v]));
+  const userMap = Object.fromEntries(users.map(u=>[u.id,u]));
+  let csv = '\uFEFF';
+  csv += 'วันที่,รถ,กะ,ผู้ตรวจ,สถานะ,หมายเหตุ\n';
+  sessions.sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach(s => {
+    csv += `"${fmtDateTime(s.date)}","${vehicleMap[s.vehicleId]?.name||'-'}","${s.shift||'-'}","${userMap[s.userId]?.name||'-'}","${s.status==='completed'?'สำเร็จ':'ร่าง'}","${s.notes||''}"\n`;
+  });
+  downloadFile(csv, 'history.csv', 'text/csv;charset=utf-8');
+}
+
+// ══════════════════════════════════════════
+// EQUIPMENT MANAGEMENT
+// ══════════════════════════════════════════
+async function renderEquipment(params) {
+  const pg = document.getElementById('page-content');
+  const [equipment, categories, vehicles] = await Promise.all([
+    DB.getAll('equipment'), DB.getAll('categories'), DB.getAll('vehicles')
+  ]);
+
+  const selVehicleId = params?.vehicleId || (vehicles.find(v=>v.active)?.id);
+  const vehicleEquip = equipment.filter(e => e.vehicleId === selVehicleId);
+  const vehicleCats = categories.filter(c => c.vehicleId === selVehicleId).sort((a,b)=>a.order-b.order);
+
+  pg.innerHTML = `
+  <div class="page-header">
+    <div><div class="page-title">จัดการอุปกรณ์</div><div class="page-sub">อุปกรณ์ทั้งหมด ${vehicleEquip.length} รายการ</div></div>
+    <div class="flex gap-2">
+      <select onchange="navigate('equipment',{vehicleId:parseInt(this.value)})" style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);padding:8px 12px;font-family:var(--font-body)">
+        ${vehicles.filter(v=>v.active).map(v=>`<option value="${v.id}" ${v.id===selVehicleId?'selected':''}>${v.name}</option>`).join('')}
+      </select>
+      <button class="btn btn-ghost" onclick="showCategoryModal(null,${selVehicleId})">+ หมวดหมู่</button>
+      <button class="btn btn-red" onclick="showEquipmentModal(null,null,${selVehicleId})">+ อุปกรณ์</button>
+    </div>
+  </div>
+
+  ${vehicleCats.length === 0 ?
+    `<div class="empty-state"><div class="empty-icon">🔧</div><div class="empty-title">ยังไม่มีหมวดหมู่</div><div class="empty-sub">กด "+ หมวดหมู่" เพื่อสร้างหมวดหมู่แรก</div></div>` :
+    vehicleCats.map(cat => {
+      const catEq = vehicleEquip.filter(e=>e.categoryId===cat.id && e.active);
+      const lowStock = catEq.filter(e=>e.quantity<e.minQuantity).length;
+      return `
+      <div class="cat-section">
+        <div class="cat-header" onclick="toggleCat('eq-cat-${cat.id}')">
+          <span class="cat-toggle open" id="cat-arr-eq-cat-${cat.id}">▶</span>
+          <span class="cat-title">${cat.name}</span>
+          <span class="cat-count">${catEq.length} รายการ${lowStock>0?` · <span style="color:var(--yellow)">⚠️ ${lowStock} ต่ำกว่ากำหนด</span>`:''}</span>
+          <button class="btn btn-icon btn-sm no-print" onclick="event.stopPropagation();showCategoryModal(${cat.id},${selVehicleId})" style="margin-left:auto">✏️</button>
+          <button class="btn btn-icon btn-sm no-print" onclick="event.stopPropagation();deleteCategory(${cat.id})" >🗑️</button>
+          <button class="btn btn-ghost btn-sm no-print" onclick="event.stopPropagation();showEquipmentModal(null,${cat.id},${selVehicleId})">+</button>
+        </div>
+        <div class="cat-body open" id="eq-cat-${cat.id}">
+          ${catEq.length===0?`<div class="text-muted text-sm" style="padding:12px 16px">ไม่มีอุปกรณ์ในหมวดนี้</div>` :
+          `<div class="table-wrap"><table>
+            <thead><tr><th>ชื่ออุปกรณ์</th><th>จำนวนปัจจุบัน</th><th>หน่วย</th><th>ขั้นต่ำ</th><th>สถานะ</th><th class="text-right no-print">จัดการ</th></tr></thead>
+            <tbody>
+            ${catEq.map(e=>{
+              const isLow = e.quantity < e.minQuantity;
+              return `<tr>
+                <td>${e.name}${e.notes?`<br><span class="text-xs text-muted">${e.notes}</span>`:''}</td>
+                <td class="td-mono" style="color:${isLow?'var(--yellow)':'var(--text)'}">${e.quantity}</td>
+                <td class="text-muted">${e.unit}</td>
+                <td class="td-mono text-muted">${e.minQuantity}</td>
+                <td>${isLow?'<span class="badge badge-yellow">⚠️ ต่ำ</span>':'<span class="badge badge-green">✅ พอ</span>'}</td>
+                <td class="td-actions no-print">
+                  <button class="btn btn-icon" onclick="showEquipmentModal(${e.id},${cat.id},${selVehicleId})">✏️</button>
+                  <button class="btn btn-icon" onclick="deleteEquipment(${e.id},${selVehicleId})">🗑️</button>
+                </td>
+              </tr>`;}).join('')}
+            </tbody></table></div>`}
+        </div>
+      </div>`;}).join('')}`;
+}
+
+function showCategoryModal(id, vehicleId) {
+  DB.getAll('categories').then(cats => {
+    const cat = id ? cats.find(c=>c.id===id) : null;
+    showModal(id?'แก้ไขหมวดหมู่':'เพิ่มหมวดหมู่',
+      `<div class="field"><label>ชื่อหมวดหมู่</label><input id="cat-name" value="${cat?.name||''}" placeholder="เช่น ทางเดินหายใจ"></div>
+       <div class="field mt-1"><label>ลำดับ</label><input id="cat-order" type="number" value="${cat?.order||0}"></div>`,
+      `<button class="btn btn-ghost" onclick="closeModal()">ยกเลิก</button>
+       <button class="btn btn-blue" onclick="saveCategory(${id||'null'},${vehicleId})">💾 บันทึก</button>`);
+  });
+}
+
+async function saveCategory(id, vehicleId) {
+  const name = document.getElementById('cat-name').value.trim();
+  const order = parseInt(document.getElementById('cat-order').value)||0;
+  if (!name) { toast('กรุณากรอกชื่อหมวดหมู่','error'); return; }
+  if (id) await DB.put('categories', {id, vehicleId, name, order});
+  else await DB.add('categories', {vehicleId, name, order});
+  toast('บันทึกหมวดหมู่สำเร็จ','success'); closeModal(); navigate('equipment',{vehicleId});
+}
+
+async function deleteCategory(id) {
+  confirm('ต้องการลบหมวดหมู่นี้? (อุปกรณ์ในหมวดจะถูกลบด้วย)', async () => {
+    const equipment = await DB.getAll('equipment');
+    for (const e of equipment.filter(x=>x.categoryId===id)) await DB.del('equipment',e.id);
+    await DB.del('categories',id);
+    toast('ลบหมวดหมู่สำเร็จ','success'); renderEquipment();
+  });
+}
+
+function showEquipmentModal(id, categoryId, vehicleId) {
+  Promise.all([DB.getAll('equipment'),DB.getAll('categories')]).then(([equipment,cats]) => {
+    const e = id ? equipment.find(x=>x.id===id) : null;
+    const vehicleCats = cats.filter(c=>c.vehicleId===vehicleId);
+    showModal(id?'แก้ไขอุปกรณ์':'เพิ่มอุปกรณ์',
+      `<div class="form-row"><div class="field"><label>ชื่ออุปกรณ์</label><input id="eq-name" value="${e?.name||''}" placeholder="ชื่ออุปกรณ์"></div></div>
+       <div class="form-row cols-3">
+         <div class="field"><label>จำนวน</label><input id="eq-qty" type="number" value="${e?.quantity||0}" min="0"></div>
+         <div class="field"><label>หน่วย</label><input id="eq-unit" value="${e?.unit||'ชิ้น'}" placeholder="ชิ้น/อัน/ม้วน"></div>
+         <div class="field"><label>ขั้นต่ำ</label><input id="eq-min" type="number" value="${e?.minQuantity||1}" min="0"></div>
+       </div>
+       <div class="form-row"><div class="field"><label>หมวดหมู่</label>
+         <select id="eq-cat">
+           ${vehicleCats.map(c=>`<option value="${c.id}" ${(e?.categoryId||categoryId)===c.id?'selected':''}>${c.name}</option>`).join('')}
+         </select></div></div>
+       <div class="form-row"><div class="field"><label>หมายเหตุ</label><input id="eq-notes" value="${e?.notes||''}" placeholder="หมายเหตุ (ไม่บังคับ)"></div></div>`,
+      `<button class="btn btn-ghost" onclick="closeModal()">ยกเลิก</button>
+       <button class="btn btn-blue" onclick="saveEquipment(${id||'null'},${vehicleId})">💾 บันทึก</button>`);
+  });
+}
+
+async function saveEquipment(id, vehicleId) {
+  const obj = {
+    name: document.getElementById('eq-name').value.trim(),
+    quantity: parseFloat(document.getElementById('eq-qty').value)||0,
+    unit: document.getElementById('eq-unit').value.trim()||'ชิ้น',
+    minQuantity: parseFloat(document.getElementById('eq-min').value)||0,
+    categoryId: parseInt(document.getElementById('eq-cat').value),
+    vehicleId, notes: document.getElementById('eq-notes').value.trim(), active: true
+  };
+  if (!obj.name) { toast('กรุณากรอกชื่ออุปกรณ์','error'); return; }
+  if (id) await DB.put('equipment', {...obj, id});
+  else await DB.add('equipment', obj);
+  toast('บันทึกอุปกรณ์สำเร็จ','success'); closeModal(); navigate('equipment',{vehicleId});
+}
+
+async function deleteEquipment(id, vehicleId) {
+  const e = await DB.get('equipment',id);
+  confirm(`ต้องการลบ "${e?.name}"?`, async () => {
+    await DB.del('equipment',id); toast('ลบสำเร็จ','success'); navigate('equipment',{vehicleId});
+  });
+}
+
+// ══════════════════════════════════════════
+// PERSONNEL
+// ══════════════════════════════════════════
+async function renderPersonnel(params) {
+  const pg = document.getElementById('page-content');
+  const [personnel, vehicles] = await Promise.all([DB.getAll('personnel'), DB.getAll('vehicles')]);
+
+  const selVehicleId = params?.vehicleId || (vehicles.find(v=>v.active)?.id);
+  const vPersonnel = personnel.filter(p=>p.vehicleId===selVehicleId);
+
+  pg.innerHTML = `
+  <div class="page-header">
+    <div><div class="page-title">บุคลากร</div><div class="page-sub">${vPersonnel.length} คน</div></div>
+    <div class="flex gap-2">
+      <select onchange="navigate('personnel',{vehicleId:parseInt(this.value)})" style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);padding:8px 12px;font-family:var(--font-body)">
+        ${vehicles.filter(v=>v.active).map(v=>`<option value="${v.id}" ${v.id===selVehicleId?'selected':''}>${v.name}</option>`).join('')}
+      </select>
+      <button class="btn btn-red" onclick="showPersonnelModal(null,${selVehicleId})">+ เพิ่มบุคลากร</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>ชื่อ-สกุล</th><th>ตำแหน่ง</th><th>เลขใบอนุญาต</th><th>โทรศัพท์</th><th>สถานะ</th><th class="text-right no-print">จัดการ</th></tr></thead>
+      <tbody>
+      ${vPersonnel.length === 0 ? `<tr><td colspan="6" class="text-center" style="padding:40px;color:var(--text3)">ยังไม่มีบุคลากร</td></tr>` :
+        vPersonnel.map(p=>`<tr>
+          <td><b>${p.name}</b></td>
+          <td>${p.role}</td>
+          <td class="td-mono">${p.licenseNo||'-'}</td>
+          <td class="td-mono">${p.phone||'-'}</td>
+          <td><span class="badge badge-${p.active?'green':'gray'}">${p.active?'ใช้งาน':'ปิดใช้งาน'}</span></td>
+          <td class="td-actions no-print">
+            <button class="btn btn-icon" onclick="showPersonnelModal(${p.id},${selVehicleId})">✏️</button>
+            <button class="btn btn-icon" onclick="deletePersonnel(${p.id},${selVehicleId})">🗑️</button>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>
+  </div>`;
+}
+
+function showPersonnelModal(id, vehicleId) {
+  DB.getAll('personnel').then(all => {
+    const p = id ? all.find(x=>x.id===id) : null;
+    showModal(id?'แก้ไขบุคลากร':'เพิ่มบุคลากร',
+      `<div class="form-row"><div class="field"><label>ชื่อ-สกุล</label><input id="per-name" value="${p?.name||''}" placeholder="ชื่อเต็ม"></div></div>
+       <div class="form-row"><div class="field"><label>ตำแหน่ง/ระดับ</label>
+         <select id="per-role">
+           ${['แพทย์ฉุกเฉิน (EMT-P)','นักปฏิบัติการ (AEMT)','นักปฏิบัติการ (EMT-B)','พนักงานขับรถ','อื่นๆ'].map(r=>`<option ${p?.role===r?'selected':''}>${r}</option>`).join('')}
+         </select></div></div>
+       <div class="form-row cols-2">
+         <div class="field"><label>เลขใบอนุญาต</label><input id="per-lic" value="${p?.licenseNo||''}" placeholder="เลขใบอนุญาต"></div>
+         <div class="field"><label>โทรศัพท์</label><input id="per-phone" value="${p?.phone||''}" type="tel" placeholder="08x-xxx-xxxx"></div>
+       </div>
+       <div class="field" style="flex-direction:row;align-items:center;gap:10px;margin-top:4px">
+         <label class="switch"><input type="checkbox" id="per-active" ${p?.active!==false?'checked':''}><span class="slider-sw"></span></label>
+         <span class="text-sm">ใช้งาน</span>
+       </div>`,
+      `<button class="btn btn-ghost" onclick="closeModal()">ยกเลิก</button>
+       <button class="btn btn-blue" onclick="savePersonnel(${id||'null'},${vehicleId})">💾 บันทึก</button>`);
+  });
+}
+
+async function savePersonnel(id, vehicleId) {
+  const obj = {
+    vehicleId,
+    name: document.getElementById('per-name').value.trim(),
+    role: document.getElementById('per-role').value,
+    licenseNo: document.getElementById('per-lic').value.trim(),
+    phone: document.getElementById('per-phone').value.trim(),
+    active: document.getElementById('per-active').checked
+  };
+  if (!obj.name) { toast('กรุณากรอกชื่อบุคลากร','error'); return; }
+  if (id) await DB.put('personnel', {...obj,id});
+  else await DB.add('personnel', obj);
+  toast('บันทึกบุคลากรสำเร็จ','success'); closeModal(); navigate('personnel',{vehicleId});
+}
+
+async function deletePersonnel(id, vehicleId) {
+  const p = await DB.get('personnel',id);
+  confirm(`ต้องการลบ "${p?.name}"?`, async () => {
+    await DB.del('personnel',id); toast('ลบสำเร็จ','success'); navigate('personnel',{vehicleId});
+  });
+}
+
+// ══════════════════════════════════════════
+// IMPORT / EXPORT
+// ══════════════════════════════════════════
+async function renderImportExport() {
+  const pg = document.getElementById('page-content');
+  pg.innerHTML = `
+  <div class="page-header"><div class="page-title">นำเข้า / ส่งออกข้อมูล</div></div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="card">
+      <div class="card-header"><span class="card-title">📤 ส่งออกข้อมูล</span></div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+        <button class="btn btn-blue w-full" onclick="exportJSON()">📦 สำรองข้อมูลทั้งหมด (.JSON)</button>
+        <button class="btn btn-ghost w-full" onclick="exportEquipmentCSV()">📊 รายการอุปกรณ์ (.CSV)</button>
+        <button class="btn btn-ghost w-full" onclick="exportPersonnelCSV()">👥 รายชื่อบุคลากร (.CSV)</button>
+        <button class="btn btn-ghost w-full" onclick="exportHistory()">📋 ประวัติการตรวจ (.CSV)</button>
+        <div class="section-title mt-1">พิมพ์</div>
+        <button class="btn btn-ghost w-full" onclick="window.print()">🖨️ พิมพ์หน้านี้</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">📥 นำเข้าข้อมูล</span></div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+        <div class="import-zone" onclick="document.getElementById('imp-json').click()">
+          <input type="file" id="imp-json" accept=".json" onchange="importJSON(this)">
+          <div class="empty-icon">📦</div>
+          <div class="empty-title">นำเข้าสำรองข้อมูล (.JSON)</div>
+          <div class="empty-sub text-xs mt-1">คลิกหรือลากไฟล์มาวาง</div>
+        </div>
+        <div class="import-zone" onclick="document.getElementById('imp-csv').click()">
+          <input type="file" id="imp-csv" accept=".csv" onchange="importEquipmentCSV(this)">
+          <div class="empty-icon">📊</div>
+          <div class="empty-title">นำเข้ารายการอุปกรณ์ (.CSV)</div>
+          <div class="empty-sub text-xs mt-1">ฟอร์แมต: ชื่อ,จำนวน,หน่วย,ขั้นต่ำ</div>
+        </div>
+        <div style="background:var(--blue3);border:1px solid rgba(58,134,255,.3);border-radius:var(--radius);padding:12px">
+          <div class="text-sm" style="color:var(--blue)">⚠️ การนำเข้าข้อมูล JSON จะ<b>เขียนทับ</b>ข้อมูลทั้งหมด</div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function exportJSON() {
+  const data = {};
+  const stores = ['users','vehicles','categories','equipment','personnel','sessions','session_items'];
+  for (const s of stores) data[s] = await DB.getAll(s);
+  data.exportedAt = new Date().toISOString();
+  data.version = '1.0';
+  const json = JSON.stringify(data, null, 2);
+  downloadFile(json, `als_backup_${new Date().toISOString().split('T')[0]}.json`, 'application/json');
+  toast('ส่งออกข้อมูลสำเร็จ','success');
+}
+
+async function importJSON(input) {
+  const file = input.files[0]; if (!file) return;
+  const text = await file.text();
+  try {
+    const data = JSON.parse(text);
+    confirm('การนำเข้าจะเขียนทับข้อมูลทั้งหมด ต้องการดำเนินการต่อ?', async () => {
+      const stores = ['vehicles','categories','equipment','personnel','sessions','session_items'];
+      for (const s of stores) {
+        await DB.clear(s);
+        if (data[s]) for (const item of data[s]) await DB.put(s, item);
+      }
+      toast('นำเข้าข้อมูลสำเร็จ! กำลังรีเฟรช...','success');
+      setTimeout(() => navigate('dashboard'), 1500);
+    });
+  } catch(e) { toast('ไฟล์ JSON ไม่ถูกต้อง','error'); }
+  input.value = '';
+}
+
+async function exportEquipmentCSV() {
+  const [equipment, categories, vehicles] = await Promise.all([DB.getAll('equipment'),DB.getAll('categories'),DB.getAll('vehicles')]);
+  const catMap = Object.fromEntries(categories.map(c=>[c.id,c]));
+  const vMap = Object.fromEntries(vehicles.map(v=>[v.id,v]));
+  let csv = '\uFEFF';
+  csv += 'รถ,หมวดหมู่,ชื่ออุปกรณ์,จำนวน,หน่วย,จำนวนขั้นต่ำ,หมายเหตุ\n';
+  equipment.filter(e=>e.active).forEach(e => {
+    csv += `"${vMap[e.vehicleId]?.name||'-'}","${catMap[e.categoryId]?.name||'-'}","${e.name}","${e.quantity}","${e.unit}","${e.minQuantity}","${e.notes||''}"\n`;
+  });
+  downloadFile(csv, 'equipment.csv', 'text/csv;charset=utf-8');
+  toast('ส่งออกรายการอุปกรณ์สำเร็จ','success');
+}
+
+async function exportPersonnelCSV() {
+  const [personnel, vehicles] = await Promise.all([DB.getAll('personnel'),DB.getAll('vehicles')]);
+  const vMap = Object.fromEntries(vehicles.map(v=>[v.id,v]));
+  let csv = '\uFEFF';
+  csv += 'รถ,ชื่อ-สกุล,ตำแหน่ง,เลขใบอนุญาต,โทรศัพท์,สถานะ\n';
+  personnel.forEach(p => {
+    csv += `"${vMap[p.vehicleId]?.name||'-'}","${p.name}","${p.role}","${p.licenseNo||'-'}","${p.phone||'-'}","${p.active?'ใช้งาน':'ปิดใช้งาน'}"\n`;
+  });
+  downloadFile(csv, 'personnel.csv', 'text/csv;charset=utf-8');
+  toast('ส่งออกรายชื่อบุคลากรสำเร็จ','success');
+}
+
+async function importEquipmentCSV(input) {
+  const file = input.files[0]; if (!file) return;
+  const text = await file.text();
+  const lines = text.replace(/\r/g,'').split('\n').filter(l=>l.trim());
+  if (lines.length < 2) { toast('ไฟล์ CSV ว่างหรือไม่มีข้อมูล','error'); return; }
+
+  const vehicles = await DB.getAll('vehicles');
+  if (vehicles.length === 0) { toast('กรุณาเพิ่มรถก่อนนำเข้า','error'); return; }
+
+  let imported = 0;
+  for (let i=1; i<lines.length; i++) {
+    const cols = lines[i].split(',').map(c=>c.replace(/^"|"$/g,'').trim());
+    if (cols.length < 4) continue;
+    const [vehicleName, catName, name, qty, unit, minQty, notes] = cols;
+    const vehicle = vehicles.find(v=>v.name===vehicleName) || vehicles[0];
+    let cats = await DB.getAll('categories');
+    let cat = cats.find(c=>c.vehicleId===vehicle.id && c.name===(catName||'นำเข้า'));
+    if (!cat) { const cid = await DB.add('categories',{vehicleId:vehicle.id,name:catName||'นำเข้า',order:99}); cat={id:cid}; }
+    await DB.add('equipment',{vehicleId:vehicle.id,categoryId:cat.id,name,quantity:parseFloat(qty)||0,unit:unit||'ชิ้น',minQuantity:parseFloat(minQty)||0,notes:notes||'',active:true});
+    imported++;
+  }
+  toast(`นำเข้า ${imported} รายการสำเร็จ`,'success');
+  input.value = '';
+}
+
+function downloadFile(content, filename, mimeType) {
+  const blob = new Blob([content], {type: mimeType});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+// ══════════════════════════════════════════
+// SETTINGS (Admin)
+// ══════════════════════════════════════════
+async function renderSettings() {
+  const pg = document.getElementById('page-content');
+  if (!Auth.isAdmin()) { pg.innerHTML = `<div class="empty-state"><div class="empty-icon">🔒</div><div class="empty-title">ไม่มีสิทธิ์เข้าถึง</div></div>`; return; }
+
+  const users = await DB.getAll('users');
+
+  pg.innerHTML = `
+  <div class="page-header">
+    <div><div class="page-title">ตั้งค่าระบบ</div><div class="page-sub">จัดการผู้ใช้และระบบ</div></div>
+    <button class="btn btn-red" onclick="showUserModal()">+ เพิ่มผู้ใช้</button>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><span class="card-title">👤 จัดการผู้ใช้</span></div>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>ชื่อ</th><th>Username</th><th>บทบาท</th><th>โทรศัพท์</th><th>สถานะ</th><th class="text-right">จัดการ</th></tr></thead>
+      <tbody>
+      ${users.map(u=>`<tr>
+        <td><b>${u.name}</b></td>
+        <td class="td-mono">${u.username}</td>
+        <td><span class="badge badge-${u.role==='admin'?'red':'blue'}">${u.role==='admin'?'👑 Admin':'👤 Operator'}</span></td>
+        <td class="td-mono">${u.phone||'-'}</td>
+        <td><span class="badge badge-${u.active?'green':'gray'}">${u.active?'ใช้งาน':'ปิด'}</span></td>
+        <td class="td-actions">
+          <button class="btn btn-icon" onclick="showUserModal(${u.id})">✏️</button>
+          <button class="btn btn-icon" onclick="deleteUser(${u.id})">🗑️</button>
+        </td>
+      </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">⚙️ ระบบ</span></div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+      <button class="btn btn-ghost w-full" onclick="clearAllData()">🗑️ ล้างข้อมูลทั้งหมด (Reset)</button>
+      <button class="btn btn-ghost w-full" onclick="exportJSON()">📦 สำรองข้อมูล</button>
+      <div class="text-sm text-muted">เวอร์ชัน: 1.0.0 | Firebase: ${navigator.onLine?'🟢 เชื่อมต่อ':'🟡 Offline Cache'}</div>
+    </div>
+  </div>`;
+}
+
+async function showUserModal(id) {
+  const users = await DB.getAll('users');
+  const u = id ? users.find(x=>x.id===id) : null;
+  showModal(id?'แก้ไขผู้ใช้':'เพิ่มผู้ใช้',
+    `<div class="form-row cols-2">
+       <div class="field"><label>ชื่อ-นามสกุล</label><input id="u-name" value="${u?.name||''}" placeholder="ชื่อเต็ม"></div>
+       <div class="field"><label>Username</label><input id="u-uname" value="${u?.username||''}" placeholder="username"></div>
+     </div>
+     <div class="form-row cols-2">
+       <div class="field"><label>รหัสผ่านใหม่</label><input id="u-pass" type="password" placeholder="${id?'เว้นว่างถ้าไม่เปลี่ยน':'รหัสผ่าน'}"></div>
+       <div class="field"><label>โทรศัพท์</label><input id="u-phone" value="${u?.phone||''}" type="tel"></div>
+     </div>
+     <div class="form-row cols-2">
+       <div class="field"><label>บทบาท</label>
+         <select id="u-role"><option value="operator" ${u?.role==='operator'?'selected':''}>Operator</option><option value="admin" ${u?.role==='admin'?'selected':''}>Admin</option></select>
+       </div>
+       <div class="field" style="justify-content:flex-end">
+         <div class="flex items-center gap-2">
+           <label class="switch"><input type="checkbox" id="u-active" ${u?.active!==false?'checked':''}><span class="slider-sw"></span></label>
+           <span class="text-sm">ใช้งาน</span>
+         </div>
+       </div>
+     </div>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">ยกเลิก</button>
+     <button class="btn btn-blue" onclick="saveUser(${id||'null'})">💾 บันทึก</button>`);
+}
+
+async function saveUser(id) {
+  const name = document.getElementById('u-name').value.trim();
+  const username = document.getElementById('u-uname').value.trim();
+  const pass = document.getElementById('u-pass').value;
+  const role = document.getElementById('u-role').value;
+  const phone = document.getElementById('u-phone').value.trim();
+  const active = document.getElementById('u-active').checked;
+  if (!name || !username) { toast('กรุณากรอกชื่อและ username','error'); return; }
+  if (!id && !pass) { toast('กรุณาใส่รหัสผ่าน','error'); return; }
+  const obj = {name,username,role,phone,active};
+  if (pass) obj.passwordHash = await Auth.hashPwd(pass);
+  if (id) {
+    const existing = await DB.get('users',id);
+    await DB.put('users', {...existing, ...obj});
+  } else await DB.add('users', obj);
+  toast('บันทึกผู้ใช้สำเร็จ','success'); closeModal(); renderSettings();
+}
+
+async function deleteUser(id) {
+  const u = await DB.get('users',id);
+  if (u?.username === Auth.current()?.username) { toast('ไม่สามารถลบผู้ใช้ที่กำลังใช้งาน','error'); return; }
+  confirm(`ต้องการลบผู้ใช้ "${u?.name}"?`, async () => {
+    await DB.del('users',id); toast('ลบผู้ใช้สำเร็จ','success'); renderSettings();
+  });
+}
+
+async function clearAllData() {
+  confirm('⚠️ ต้องการล้างข้อมูลทั้งหมด? การดำเนินการนี้ไม่สามารถย้อนกลับได้!', async () => {
+    const stores = ['vehicles','categories','equipment','personnel','sessions','session_items'];
+    for (const s of stores) await DB.clear(s);
+    await seedDefault();
+    toast('ล้างข้อมูลและรีเซ็ตเรียบร้อย','info');
+    navigate('dashboard');
+  });
+}
+
+async function printSession(sessionId) {
+  navigate('history');
+  setTimeout(() => window.print(), 500);
+}
+
+// ══════════════════════════════════════════
+// KEYBOARD SHORTCUTS
+// ══════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === '1') { e.preventDefault(); navigate('dashboard'); }
+    if (e.key === '2') { e.preventDefault(); navigate('vehicles'); }
+    if (e.key === '3') { e.preventDefault(); navigate('checklist'); }
+    if (e.key === '4') { e.preventDefault(); navigate('history'); }
+  }
+});
+
+// Login on Enter
+document.getElementById('l-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('l-user').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+// ══════════════════════════════════════════
+// ONLINE/OFFLINE EVENTS
+// ══════════════════════════════════════════
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+
+// ══════════════════════════════════════════
+// INIT — เริ่มต้นระบบ
+// ══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+  const loadingScreen = document.getElementById('loading-screen');
+
+  try {
+    // เริ่มต้น Firebase
+    await DB.init();
+    // Seed ข้อมูลเริ่มต้น (ถ้ายังไม่มี)
+    await seedDefault();
+  } catch (err) {
+    console.error('Firebase init error:', err);
+    loadingScreen.querySelector('.sub').textContent = '❌ ไม่สามารถเชื่อมต่อฐานข้อมูลได้ กรุณาตรวจสอบการเชื่อมต่ออินเตอร์เน็ต';
+    return;
+  }
+
+  updateOnlineStatus();
+
+  // ซ่อน loading screen
+  loadingScreen.classList.add('hidden');
+
+  // Restore session
+  const user = Auth.restore();
+  if (user) {
+    startApp(user);
+  } else {
+    document.getElementById('login-page').classList.add('visible');
+  }
+});
+
+// Drag-to-close sidebar on mobile
+document.addEventListener('click', e => {
+  const sidebar = document.getElementById('sidebar');
+  if (sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== document.getElementById('menu-toggle')) {
+    sidebar.classList.remove('open');
+  }
+});
+</script>
+</body>
+</html>
